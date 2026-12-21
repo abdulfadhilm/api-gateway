@@ -33,14 +33,14 @@ Main components:
 
 ## Technology
 
-- Python — application development.
-- FastAPI — HTTP APIs and gateway.
-- HTTPX — asynchronous HTTP communication.
-- Pydantic — request validation.
-- Uvicorn — ASGI server.
-- Pytest — automated testing.
-- Ruff — linting and formatting.
-- GitHub Actions — continuous integration.
+- Python - application development.
+- FastAPI - HTTP APIs and gateway.
+- HTTPX - asynchronous HTTP communication.
+- Pydantic - request validation.
+- Uvicorn - ASGI server.
+- Pytest - automated testing.
+- Ruff - linting and formatting.
+- GitHub Actions - continuous integration.
 
 ## Project Structure
 
@@ -71,6 +71,7 @@ Main components:
     |-- pyproject.toml
     |-- requirements.txt
     |-- README.md
+    |-- LICENSE
 
 ## Requirements
 
@@ -101,6 +102,8 @@ The application reads configuration from environment variables.
 | RATE_WINDOW_SECONDS | 60 | Rate limiting window |
 | UPSTREAM_TIMEOUT_SECONDS | 10 | Backend request timeout |
 | MAX_REQUEST_BODY_BYTES | 1048576 | Maximum incoming request body size |
+| USERS_SERVICE_URL | http://127.0.0.1:8101 | Users backend URL |
+| ORDERS_SERVICE_URL | http://127.0.0.1:8102 | Orders backend URL |
 
 The `.env.example` file is a reference template. The application reads environment variables directly and does not automatically load `.env` files.
 
@@ -139,7 +142,7 @@ Interactive API documentation: `http://127.0.0.1:8000/docs`
 | GET | `/gateway/status` | Circuit breaker status |
 | GET | `/api/users` | Forward request to users service |
 | GET | `/api/orders` | Forward request to orders service |
-| GET | `/api/{service}/{path}` | Forward request to a configured service |
+| GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD | `/api/{service}/{path}` | Forward request to a configured service |
 
 Protected endpoints require the `X-API-Key` request header.
 
@@ -216,4 +219,4 @@ The default API key is intended only for local development. Replace it with a st
 
 ## License
 
-No license has been assigned to this repository yet.
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.

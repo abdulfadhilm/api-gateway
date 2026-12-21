@@ -2,7 +2,7 @@
 
 ## Overview
 
-The API Gateway provides a central entry point for configured backend services. It applies authentication, rate limiting, request validation, resilience controls, and request tracking before forwarding requests.
+The API Gateway provides a central entry point for configured backend services. It applies authentication, service routing, request validation, rate limiting, resilience controls, and request tracking before forwarding requests.
 
 ## Request Flow
 
@@ -14,9 +14,9 @@ API Key Authentication
     |
 Service Allowlist
     |
-Rate Limiter
-    |
 Request Body Validation
+    |
+Rate Limiter
     |
 Circuit Breaker
     |
@@ -41,9 +41,9 @@ Gateway Response
 - Upstream requests use a configured timeout.
 - Selected safe HTTP methods can be retried.
 - Circuit breakers maintain independent state per configured service.
-- Oversized incoming request bodies are rejected.
-- Hop-by-hop and untrusted forwarding headers are filtered.
+- Oversized incoming request bodies are rejected before rate-limit and circuit-breaker admission.
+- Hop-by-hop and selected untrusted forwarding headers are filtered.
 
 ## Limitations
 
-Rate limiting, circuit breaker state, and backend data are held in process memory. Request and response bodies are buffered. Incoming request bodies are limited, but upstream response bodies do not have an equivalent configured size limit.
+Rate limiting, circuit breaker state, and backend data are held in process memory. Request and response bodies are buffered. Incoming request bodies are limited, but upstream response bodies do not have an equivalent configured size limit. This implementation is intended as a local demonstration, not a distributed or production-ready gateway.

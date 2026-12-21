@@ -1,4 +1,5 @@
 import asyncio
+import gzip
 
 import httpx
 
@@ -476,3 +477,135 @@ def test_gateway_accepts_request_within_body_limit():
     assert response.status_code == 201
     assert len(received) == 1
     assert received[0].content == b"small request"
+
+
+def test_oversized_request_does_not_consume_rate_limit():
+    async def execute():
+        received = []
+
+        def handler(request):
+            received.append(request)
+            return httpx.Response(200, json={"status": "ok"})
+
+        async with app.router.lifespan_context(app):
+            await app.state.http_client.aclose()
+            app.state.http_client = httpx.AsyncClient(
+                transport=httpx.MockTransport(handler)
+            )
+            app.state.rate_limiter = RateLimiter(1, 60)
+
+            transport = httpx.ASGITransport(app=app)
+
+            async with httpx.AsyncClient(
+                transport=transport,
+                base_url="http://gateway.test",
+            ) as client:
+                headers = {"X-API-Key": API_KEY}
+
+                oversized = await client.post(
+                    "/api/users/users",
+                    headers=headers,
+                    content=b"x" * (1024 * 1024 + 1),
+                )
+
+                valid = await client.get(
+                    "/api/users/profile",
+                    headers=headers,
+                )
+
+                assert oversized.status_code == 413
+                assert valid.status_code == 200
+                assert len(received) == 1
+
+    asyncio.run(execute())
+
+
+def test_oversized_request_does_not_consume_half_open_probe():
+    async def execute():
+        received = []
+
+        def handler(request):
+            received.append(request)
+            return httpx.Response(200)
+
+        async with app.router.lifespan_context(app):
+            await app.state.http_client.aclose()
+            app.state.http_client = httpx.AsyncClient(
+                transport=httpx.MockTransport(handler)
+            )
+
+            breaker = app.state.circuit_breakers["users"]
+            breaker.state = "open"
+            breaker.opened_at = 0.0
+            breaker.probe_in_progress = False
+
+            transport = httpx.ASGITransport(app=app)
+
+            async with httpx.AsyncClient(
+                transport=transport,
+                base_url="http://gateway.test",
+            ) as client:
+                response = await client.post(
+                    "/api/users/users",
+                    headers={"X-API-Key": API_KEY},
+                    content=b"x" * (1024 * 1024 + 1),
+                )
+
+                assert response.status_code == 413
+                assert breaker.state == "open"
+                assert breaker.probe_in_progress is False
+                assert received == []
+
+    asyncio.run(execute())
+
+
+def test_gateway_preserves_multiple_set_cookie_headers():
+    def handler(request):
+        return httpx.Response(
+            200,
+            content=b"ok",
+            headers=[
+                ("Set-Cookie", "session=first; Path=/; HttpOnly"),
+                ("Set-Cookie", "preference=second; Path=/"),
+            ],
+        )
+
+    response = run_gateway_request(
+        "GET",
+        "/api/users/profile",
+        handler,
+    )
+
+    cookies = response.headers.get_list("set-cookie")
+
+    assert response.status_code == 200
+    assert len(cookies) == 2
+    assert "session=first" in cookies[0]
+    assert "preference=second" in cookies[1]
+
+
+def test_gateway_removes_stale_compression_metadata():
+    original_body = b'{"status":"compressed response"}'
+    compressed_body = gzip.compress(original_body)
+
+    def handler(request):
+        return httpx.Response(
+            200,
+            content=compressed_body,
+            headers={
+                "Content-Type": "application/json",
+                "Content-Encoding": "gzip",
+                "Content-Length": str(len(compressed_body)),
+            },
+        )
+
+    response = run_gateway_request(
+        "GET",
+        "/api/users/profile",
+        handler,
+    )
+
+    assert response.status_code == 200
+    assert response.content == original_body
+    assert "content-encoding" not in response.headers
+    assert response.json()["status"] == "compressed response"

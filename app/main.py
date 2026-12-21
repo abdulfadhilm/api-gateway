@@ -48,11 +48,28 @@ def filter_proxy_headers(headers, strip_forwarding=False):
     if strip_forwarding:
         blocked_headers |= UNTRUSTED_FORWARDING_HEADERS
 
-    return {
-        name: value
-        for name, value in headers.items()
-        if name.lower() not in blocked_headers
-    }
+    return [
+        (name.decode("latin-1"), value.decode("latin-1"))
+        for name, value in headers.raw
+        if name.decode("latin-1").lower() not in blocked_headers
+    ]
+
+
+def build_proxy_response(upstream_response, request_id):
+    response = Response(
+        content=upstream_response.content,
+        status_code=upstream_response.status_code,
+    )
+
+    forwarded_headers = filter_proxy_headers(upstream_response.headers)
+    response.raw_headers.extend(
+        (name.encode("latin-1"), value.encode("latin-1"))
+        for name, value in forwarded_headers
+        if name.lower() not in {"content-length", "content-encoding"}
+    )
+    response.raw_headers.append((b"x-request-id", request_id.encode("latin-1")))
+
+    return response
 
 
 RETRYABLE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -190,6 +207,8 @@ async def forward_request(
     if base_url is None:
         raise HTTPException(status_code=404, detail="Unknown backend service.")
 
+    body = await read_limited_body(request, settings.max_request_body_bytes)
+
     limiter = request.app.state.rate_limiter
     allowed, retry_after = limiter.check(api_key)
 
@@ -202,7 +221,8 @@ async def forward_request(
 
     breaker = request.app.state.circuit_breakers[service]
 
-    if not breaker.allow_request():
+    permit = breaker.try_acquire()
+    if permit is None:
         raise HTTPException(
             status_code=503,
             detail="Backend circuit is open.",
@@ -214,14 +234,15 @@ async def forward_request(
     if request.url.query:
         target_url = f"{target_url}?{request.url.query}"
 
-    headers = filter_proxy_headers(
-        request.headers,
-        strip_forwarding=True,
-    )
-    headers.pop("x-api-key", None)
-    headers.pop("x-request-id", None)
-    headers["X-Request-ID"] = request.state.request_id
-    body = await read_limited_body(request, settings.max_request_body_bytes)
+    headers = [
+        (name, value)
+        for name, value in filter_proxy_headers(
+            request.headers,
+            strip_forwarding=True,
+        )
+        if name.lower() not in {"x-api-key", "x-request-id"}
+    ]
+    headers.append(("X-Request-ID", request.state.request_id))
 
     attempts = MAX_RETRIES + 1 if request.method in RETRYABLE_METHODS else 1
     upstream_response = None
@@ -242,15 +263,11 @@ async def forward_request(
             if attempt + 1 < attempts:
                 continue
 
-            breaker.record_failure()
+            breaker.record_failure(permit)
 
-            response_headers = filter_proxy_headers(upstream_response.headers)
-            response_headers["X-Request-ID"] = request.state.request_id
-
-            return Response(
-                content=upstream_response.content,
-                status_code=upstream_response.status_code,
-                headers=response_headers,
+            return build_proxy_response(
+                upstream_response,
+                request.state.request_id,
             )
 
         except httpx.RequestError as exc:
@@ -259,7 +276,7 @@ async def forward_request(
             if attempt + 1 < attempts:
                 continue
 
-            breaker.record_failure()
+            breaker.record_failure(permit)
 
     if last_error is not None:
         if isinstance(last_error, httpx.TimeoutException):
@@ -274,21 +291,17 @@ async def forward_request(
         ) from None
 
     if upstream_response is None:
-        breaker.record_failure()
+        breaker.record_failure(permit)
         raise HTTPException(
             status_code=502,
             detail="Backend service returned no response.",
         )
 
-    breaker.record_success()
+    breaker.record_success(permit)
 
-    response_headers = filter_proxy_headers(upstream_response.headers)
-    response_headers["X-Request-ID"] = request.state.request_id
-
-    return Response(
-        content=upstream_response.content,
-        status_code=upstream_response.status_code,
-        headers=response_headers,
+    return build_proxy_response(
+        upstream_response,
+        request.state.request_id,
     )
 
 
