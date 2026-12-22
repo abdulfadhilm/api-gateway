@@ -1,6 +1,6 @@
 # API Gateway
 
-A lightweight API gateway built with Python and FastAPI. It provides centralized routing to backend services with API key authentication, rate limiting, request validation, request tracking, and circuit breaker protection.
+A lightweight API gateway built with Python and FastAPI. It provides centralized routing to backend services with API key authentication, rate limiting, request body size validation, request tracking, and circuit breaker protection.
 
 ## Features
 
@@ -19,7 +19,7 @@ A lightweight API gateway built with Python and FastAPI. It provides centralized
 
 ## Architecture
 
-The client sends requests to the gateway. The gateway validates credentials, checks the configured service, applies rate limiting and request validation, and uses a circuit breaker before forwarding requests to the appropriate backend.
+The client sends requests to the gateway. The gateway validates credentials, checks the configured service, applies request body size validation and rate limiting, and uses a circuit breaker before forwarding requests to the appropriate backend.
 
 Main components:
 
@@ -47,18 +47,22 @@ Main components:
     API Gateway/
     |-- app/
     |   |-- backends/
+    |   |   |-- __init__.py
     |   |   |-- orders.py
     |   |   |-- users.py
     |   |-- gateway/
+    |   |   |-- __init__.py
     |   |   |-- authentication.py
     |   |   |-- circuit_breaker.py
     |   |   |-- rate_limiter.py
+    |   |-- __init__.py
     |   |-- config.py
     |   |-- main.py
-    |-- data/
     |-- docs/
     |   |-- architecture.md
     |-- tests/
+    |   |-- conftest.py
+    |   |-- test_backends.py
     |   |-- test_circuit_breaker.py
     |   |-- test_config.py
     |   |-- test_gateway.py
@@ -72,7 +76,6 @@ Main components:
     |-- requirements.txt
     |-- README.md
     |-- LICENSE
-
 ## Requirements
 
 - Python 3.13
@@ -97,7 +100,7 @@ The application reads configuration from environment variables.
 
 | Variable | Default | Description |
 |---|---|---|
-| API_KEYS | local-demo-key | Comma-separated API keys |
+| API_KEYS | Required | Comma-separated API keys; no built-in default |
 | REQUEST_LIMIT | 60 | Requests allowed per API key |
 | RATE_WINDOW_SECONDS | 60 | Rate limiting window |
 | UPSTREAM_TIMEOUT_SECONDS | 10 | Backend request timeout |
@@ -109,7 +112,7 @@ The `.env.example` file is a reference template. The application reads environme
 
 Example PowerShell configuration:
 
-    $env:API_KEYS = "local-demo-key"
+    $env:API_KEYS = "replace-with-a-long-random-api-key"
     $env:REQUEST_LIMIT = "60"
     $env:RATE_WINDOW_SECONDS = "60"
     $env:UPSTREAM_TIMEOUT_SECONDS = "10"
@@ -149,7 +152,7 @@ Protected endpoints require the `X-API-Key` request header.
 Example PowerShell request:
 
     $headers = @{
-        "X-API-Key" = "local-demo-key"
+        "X-API-Key" = $env:API_KEYS
     }
 
     Invoke-RestMethod -Uri "http://127.0.0.1:8000/services" -Headers $headers
@@ -180,13 +183,13 @@ Each configured backend service has an independent circuit breaker.
 
 Selected safe HTTP methods are retried when upstream communication fails or returns a server error. Other methods are not automatically retried.
 
-### Request Validation
+### Request Body Size Validation
 
 Incoming request bodies are checked against the configured size limit before forwarding.
 
 ### Request Tracking
 
-The gateway generates or validates request IDs, propagates them to backend services, and logs request method, path, status, and duration.
+The gateway preserves valid incoming request IDs and generates a UUID when the supplied ID is missing or invalid. It forwards the ID to backend services and logs request method, path, status, and duration.
 
 ## Testing
 

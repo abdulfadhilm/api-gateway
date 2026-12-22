@@ -11,8 +11,6 @@ dist/
 .env
 .env.*
 !.env.example
-data/*
-!data/.gitkeep
 .idea/
 .vscode/
 .DS_Store

@@ -63,9 +63,7 @@ class Settings:
 
 def load_settings() -> Settings:
     keys = tuple(
-        key.strip()
-        for key in os.getenv("API_KEYS", "local-demo-key").split(",")
-        if key.strip()
+        key.strip() for key in os.getenv("API_KEYS", "").split(",") if key.strip()
     )
 
     return Settings(

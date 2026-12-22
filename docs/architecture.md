@@ -2,7 +2,7 @@
 
 ## Overview
 
-The API Gateway provides a central entry point for configured backend services. It applies authentication, service routing, request validation, rate limiting, resilience controls, and request tracking before forwarding requests.
+The API Gateway provides a central entry point for configured backend services. It applies authentication, service routing, request body size validation, rate limiting, resilience controls, and request tracking before forwarding requests.
 
 ## Request Flow
 
@@ -14,7 +14,7 @@ API Key Authentication
     |
 Service Allowlist
     |
-Request Body Validation
+Request Body Size Check
     |
 Rate Limiter
     |

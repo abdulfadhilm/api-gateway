@@ -8,7 +8,7 @@ from app.backends.users import app as users_app
 from app.gateway.rate_limiter import RateLimiter
 from app.main import app
 
-API_KEY = "local-demo-key"
+API_KEY = "test-only-key-do-not-use"
 
 
 def run_request(application, method, path, **kwargs):
@@ -189,6 +189,28 @@ def test_gateway_forwards_get_request_and_query_parameters():
     assert len(received) == 1
     assert received[0].headers["X-Request-ID"] == "integration-test-1"
     assert "X-API-Key" not in received[0].headers
+
+
+def test_gateway_replaces_upstream_request_id():
+    def handler(request):
+        return httpx.Response(
+            200,
+            json={"status": "ok"},
+            headers=[
+                ("X-Request-ID", "untrusted-upstream-id"),
+                ("X-Request-ID", "another-untrusted-id"),
+            ],
+        )
+
+    response = run_gateway_request(
+        "GET",
+        "/api/users/profile",
+        handler,
+        headers={"X-Request-ID": "trusted-client-id"},
+    )
+
+    assert response.status_code == 200
+    assert response.headers.get_list("X-Request-ID") == ["trusted-client-id"]
 
 
 def test_gateway_forwards_post_body():

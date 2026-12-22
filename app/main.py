@@ -55,7 +55,7 @@ def filter_proxy_headers(headers, strip_forwarding=False):
     ]
 
 
-def build_proxy_response(upstream_response, request_id):
+def build_proxy_response(upstream_response):
     response = Response(
         content=upstream_response.content,
         status_code=upstream_response.status_code,
@@ -65,9 +65,8 @@ def build_proxy_response(upstream_response, request_id):
     response.raw_headers.extend(
         (name.encode("latin-1"), value.encode("latin-1"))
         for name, value in forwarded_headers
-        if name.lower() not in {"content-length", "content-encoding"}
+        if name.lower() not in {"content-length", "content-encoding", "x-request-id"}
     )
-    response.raw_headers.append((b"x-request-id", request_id.encode("latin-1")))
 
     return response
 
@@ -265,10 +264,7 @@ async def forward_request(
 
             breaker.record_failure(permit)
 
-            return build_proxy_response(
-                upstream_response,
-                request.state.request_id,
-            )
+            return build_proxy_response(upstream_response)
 
         except httpx.RequestError as exc:
             last_error = exc
@@ -299,10 +295,7 @@ async def forward_request(
 
     breaker.record_success(permit)
 
-    return build_proxy_response(
-        upstream_response,
-        request.state.request_id,
-    )
+    return build_proxy_response(upstream_response)
 
 
 @app.api_route(
