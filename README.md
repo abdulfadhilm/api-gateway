@@ -16,7 +16,44 @@ A lightweight API gateway built with Python and FastAPI. It routes requests to b
 - Request logging
 - Health and gateway status endpoints
 
+## Tech Stack
+
+- **Python 3.13** - Programming language
+- **FastAPI** - API framework
+- **HTTPX** - HTTP client for backend communication
+- **Uvicorn** - ASGI server
+
 ## Architecture
+
+### Request Flow Diagram
+
+```mermaid
+flowchart TD
+    A[Client] --> B[Request ID Middleware]
+    B --> C[API Key Authentication]
+    C --> D[Backend Service Lookup]
+    D --> E[Request Body Validation]
+    E --> F[Rate Limiter]
+    F --> G[Circuit Breaker]
+    G --> H[Build Upstream Request]
+    H --> I[HTTPX Client]
+
+    I --> J{Selected Backend}
+    J --> K[Users Service]
+    J --> L[Orders Service]
+
+    K --> M[Upstream Result]
+    L --> M
+
+    M --> N{Retryable failure?}
+    N -->|Yes, eligible method and retry available| I
+    N -->|No or retries exhausted| O[Response Handling]
+
+    O --> P[Request Logging]
+    P --> Q[Client]
+```
+
+The gateway retries eligible requests once after connection errors or HTTP 5xx responses. Transport errors return 502 or 504 responses.
 
 The gateway acts as the entry point for backend services. It authenticates requests, checks the target service, applies traffic controls, and forwards requests through an asynchronous HTTP client.
 
