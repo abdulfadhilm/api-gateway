@@ -1,7 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-app = FastAPI(title="Orders Backend", version="1.0.0")
+app = FastAPI(title="Orders Backend")
 
 
 class OrderCreate(BaseModel):

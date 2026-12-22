@@ -97,7 +97,6 @@ async def lifespan(application: FastAPI):
 app = FastAPI(
     title="API Gateway",
     description="A lightweight API gateway with authentication and traffic controls.",
-    version="1.0.0",
     lifespan=lifespan,
 )
 

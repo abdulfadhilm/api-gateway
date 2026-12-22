@@ -1,7 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-app = FastAPI(title="Users Backend", version="1.0.0")
+app = FastAPI(title="Users Backend")
 
 
 class UserCreate(BaseModel):

@@ -18,7 +18,7 @@ A lightweight API gateway built with Python and FastAPI. It routes requests to b
 
 ## Tech Stack
 
-- **Python 3.13** - Programming language
+- **Python** - Programming language
 - **FastAPI** - API framework
 - **HTTPX** - HTTP client for backend communication
 - **Uvicorn** - ASGI server
@@ -63,7 +63,7 @@ See [Architecture](docs/architecture.md) for the request flow and component deta
 
 ## Requirements
 
-- Python 3.13
+- Python
 - pip
 
 ## Installation
